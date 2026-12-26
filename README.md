@@ -1,63 +1,69 @@
 # LogVeil
 
-LogVeil makes a local copy of a log, JSON document or CSV table with selected values replaced. If the same user appears in three files, you can still follow their activity across all three. The alias table lives in memory for one batch.
+[Алгоритм на Python](src/logveil/core.py) · [Примеры файлов](src/logveil/samples) · [Тесты](https://github.com/asumovskiy/logveil/actions/workflows/tests.yml) · [English](README.en.md)
 
-![LogVeil showing a sample gateway log before and after processing](docs/logveil.png)
+Чтобы разобраться в сбое, нужны три файла: лог шлюза, JSON с событиями и таблица пользователей. Если заменить все имена звёздочками, станет трудно понять, какие записи относятся к одному человеку. LogVeil даёт каждому найденному значению свой псевдоним и использует его во всех файлах одной партии.
 
 ```text
 09:41:02  user=vera     host=office-04  src=198.51.100.24:443
 09:41:02  user=user_01  host=host_01    src=ip_01:443
 ```
 
-## Try the desktop app
+![Журнал шлюза до и после обработки, подсветка замен и список правил в LogVeil](docs/logveil.png)
 
-Use Python 3.10 or newer in a virtual environment. From the repository root:
+## Попробовать в приложении
+
+Нужен Python 3.10 или новее. В активированном виртуальном окружении из корня репозитория:
 
 ```sh
 python -m pip install ".[desktop]"
 python -m logveil
 ```
 
-The interface is in Russian. Open `session.json` in the sample list and look for `user_01`. The same alias appears in `gateway.log` and `team.csv`. Turn off **Пользователи** to see exactly what that rule covers. Press **F3** to step through the highlighted regions.
+1. Откройте `session.json` в списке примеров и найдите `user_01`. В `gateway.log` и `team.csv` под тем же псевдонимом проходит тот же пользователь.
+2. Отключите правило **Пользователи** и посмотрите, какие поля вернулись к исходному виду. Клавиша `F3` переходит к следующему выделенному фрагменту.
+3. Перетащите свои файлы в окно или нажмите `Ctrl+O`. При первом импорте примеры исчезнут. `Ctrl+V` добавляет содержимое буфера как обычный текст, в том числе когда вы скопировали JSON.
+4. В разделе **Свои фразы** можно указать точные названия с учётом регистра. Через **Экспорт** сохраните текущий файл или всю партию в новой подпапке. Дополнительный отчёт содержит статистику замен и новые имена файлов.
 
-Drop files into the window or use **Ctrl+O**. The first import replaces the samples. **Ctrl+V** adds plain text, even if the clipboard contains JSON. Use **Свои фразы** for literal, case-sensitive text such as a project name. **Экспорт** saves the current file or the whole batch in a new subfolder. The optional report contains counts and generated filenames only.
+## Из командной строки
 
-## Command line
-
-The CLI only needs the Python standard library. Install with `python -m pip install .` and try the bundled samples:
+Консольная версия использует только стандартную библиотеку Python.
 
 ```sh
+python -m pip install .
 logveil src/logveil/samples/gateway.log src/logveil/samples/session.json src/logveil/samples/team.csv -o redacted --report
 ```
 
-`redacted` must not already exist. Each output gets a neutral name such as `redacted-01.log`. The order follows the command line. Processing finishes before the output directory is created.
+Каталог `redacted` должен быть новым. Программа обрабатывает файлы в порядке аргументов, затем создаёт каталог и сохраняет копии с нейтральными именами: `redacted-01.log`, `redacted-02.json`, `redacted-03.csv`. В `report.json` можно сверить количество замен.
 
-Use `--skip host` to keep hostnames or repeat `--skip` for other categories. `--mask-file phrases.txt` reads up to 32 literal phrases, one per line, up to 256 characters each. Keep that file out of version control.
+`--skip host` оставляет названия машин. Параметр `--skip` можно повторить для нескольких правил. `--mask-file phrases.txt` читает до 32 фраз, по одной на строку, длиной до 256 символов каждая. Список фраз может содержать чувствительные данные, держите его вне репозитория.
 
-## What the rules cover
+## Правила замены
 
-| Rule | Recognized input | Example output |
+| Ключ | Что ищет | Пример результата |
 | --- | --- | --- |
-| `email` | Common email address forms | `mail01@example.invalid` |
-| `ip` | IPv4 dotted decimal | `ip_01` |
-| `phone` | A plus sign and 10 to 15 digits, with spaces, hyphens or parentheses | `phone_01` |
-| `user` | `user`, `username`, `login`, `account` | `user_01` |
-| `host` | `host`, `hostname`, `machine`, `device` | `host_01` |
-| `private` | `password`, `passwd`, `token`, `api_key`, `secret`, `access_token` | `[hidden]` |
+| `email` | Распространённые форматы электронной почты | `mail01@example.invalid` |
+| `ip` | Десятичные адреса IPv4 | `ip_01` |
+| `phone` | Знак `+` и 10–15 цифр, возможны пробелы, дефисы и скобки | `phone_01` |
+| `user` | Поля `user`, `username`, `login`, `account` | `user_01` |
+| `host` | Поля `host`, `hostname`, `machine`, `device` | `host_01` |
+| `private` | Поля `password`, `passwd`, `token`, `api_key`, `secret`, `access_token` | `[hidden]` |
 
-Field names are case-insensitive. In text, use `key=value` or `key: value`. Quote values containing spaces. Exact phrases and private fields take priority when matches overlap. Alias numbering depends on file order and the active rules. Addresses become labels, so tools that expect valid IPs may reject the output.
+Регистр названий полей неважен. В тексте поддерживаются `ключ=значение` и `ключ: значение`. Значения с пробелами заключайте в кавычки. При пересечении совпадений программа закрывает весь найденный диапазон. Приоритет у пользовательских фраз и закрытых полей. Нумерация зависит от порядка файлов и включённых правил. `ip_01` — текстовая метка, поэтому валидатор IP-адресов её отклонит.
 
-* **JSON:** Only string values are processed. Object keys, numeric values, ordering and whitespace are preserved. Editing an escaped string can change its escape notation.
-* **CSV:** The first nonempty row must be a header. Data rows must have the same column count. Supported separators are comma, semicolon and tab, with double-quoted fields. Headers stay unchanged. Check the delimiter before use.
-* **Limits:** UTF-8 with or without BOM, 4 MiB per file, up to 50,000 matches per file. The desktop app accepts up to 24 files and 16 MiB in total. Each preview shows up to 96,000 characters and 500 highlighted regions. Copy and export use the entire result.
+[Разбор форматов](src/logveil/formats.py) возвращает границы отдельных полей в исходной строке. Благодаря этому можно менять значения точечно:
 
-## Before sharing
+- **JSON.** Обрабатываются строковые значения. Ключи объектов, числа, пробелы и порядок полей сохраняются. У изменённой строки может поменяться экранирование отдельных символов.
+- **CSV.** Первая непустая строка задаёт заголовки. Все строки данных должны иметь одинаковое число столбцов. Поддерживаются запятая, точка с запятой, табуляция и поля в двойных кавычках. Заголовки остаются в файле. Проверьте, что разделитель выбран верно.
+- **Ограничения.** UTF-8 с BOM или без него, до 4 МиБ и 50 000 совпадений на файл. В приложении PyQt6 — до 24 файлов общим размером до 16 МиБ. Предпросмотр ограничен 96 000 символов и 500 выделениями. При копировании и экспорте используется весь результат.
 
-Review the exported files. Personal names, IPv6, internal identifiers, uncommon field formats and arbitrary secrets can remain. Consistent aliases preserve relationships, and a value that already looks like an alias can be ambiguous. This tool cannot determine whether your agreement permits disclosure. All examples here are synthetic.
+## Перед отправкой другому человеку
 
-LogVeil does not make network requests or save a mapping file. The operating system may retain clipboard history or sync the destination folder. Use a local folder and avoid copying sensitive input to a shared clipboard.
+Проверьте копии вручную. ФИО, IPv6, внутренние идентификаторы, нестандартные поля и произвольные секреты могут остаться видимыми. Псевдонимы сохраняют связи между записями и могут совпасть с исходными данными. Убедитесь, что передача файлов разрешена. Все примеры в проекте вымышлены.
 
-## Development
+LogVeil работает локально. Таблица соответствий хранится в памяти до завершения партии. Учитывайте историю буфера обмена и облачную синхронизацию папки экспорта.
+
+## Разработка
 
 ```sh
 python -m pip install -e ".[desktop,dev]"
@@ -66,4 +72,4 @@ ruff check .
 ruff format --check .
 ```
 
-On Windows, `python tools/build_windows.py` builds `dist/LogVeil/LogVeil.exe`. Keep the adjacent `_internal` directory with the executable. The build is unsigned. Review the licenses of PyQt6, Qt and other bundled components before distributing a binary.
+В Windows `python tools/build_windows.py` создаёт `dist/LogVeil/LogVeil.exe`. Для запуска сохраните соседний каталог `_internal`. Локальная сборка без цифровой подписи. Перед распространением проверьте условия лицензий Qt, PyQt6 и других компонентов.
