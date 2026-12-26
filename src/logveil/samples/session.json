@@ -1,0 +1,21 @@
+{
+  "session": "s-4102",
+  "user": "vera",
+  "email": "vera@example.org",
+  "device": "office-04",
+  "address": "198.51.100.24",
+  "token": "demo_81f2a6",
+  "events": [
+    {
+      "time": "09:41:08",
+      "type": "profile.update",
+      "phone": "+7 (900) 555-01-42"
+    },
+    {
+      "time": "09:41:18",
+      "type": "export.ready",
+      "job": "rep-71",
+      "host": "worker-02"
+    }
+  ]
+}

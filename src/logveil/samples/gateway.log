@@ -1,0 +1,24 @@
+09:41:02  INFO  session.open
+  user=vera  host=office-04
+  email=vera@example.org
+  src=198.51.100.24:443
+
+09:41:08  INFO  profile.update
+  user=vera  id=1042
+  phone=+7 (900) 555-01-42
+  status=200  elapsed=18ms
+
+09:41:13  INFO  export.start
+  host=office-04  job=rep-71
+  owner=vera@example.org
+  token=demo_81f2a6
+
+09:41:15  WARN  queue.retry
+  host=worker-02  attempt=2
+  src=203.0.113.8:8443
+  delay=250ms
+
+09:41:18  INFO  export.ready
+  user=vera  job=rep-71
+  notify=vera@example.org
+  status=200  elapsed=4.7s

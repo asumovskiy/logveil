@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "logveil"
+version = "0.1.0"
+description = "Local pseudonymization of log, JSON and CSV files"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+desktop = ["PyQt6>=6.6,<7"]
+dev = ["pytest>=8,<10", "ruff>=0.11,<1", "pyinstaller>=6.10,<7"]
+
+[project.scripts]
+logveil = "logveil.cli:main"
+
+[project.gui-scripts]
+logveil-desktop = "logveil.desktop:main"
+
+[tool.setuptools.package-data]
+logveil = ["samples/*", "*.qss", "*.svg"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
