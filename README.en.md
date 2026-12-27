@@ -1,6 +1,6 @@
 # LogVeil
 
-LogVeil makes a local copy of a log, JSON document or CSV table with selected values replaced. If the same user appears in three files, you can still follow their activity across all three. The alias table lives in memory for one batch.
+LogVeil replaces selected values in local copies of logs, JSON, JSON Lines and CSV files. If the same user appears in three files, you can still follow their activity across all three. The alias table lives in memory for one batch.
 
 ![LogVeil showing a sample gateway log before and after processing](docs/logveil.png)
 
@@ -41,13 +41,14 @@ Use `--skip host` to keep hostnames or repeat `--skip` for other categories. `--
 | `email` | Common email address forms | `mail01@example.invalid` |
 | `ip` | IPv4 dotted decimal | `ip_01` |
 | `phone` | A plus sign and 10 to 15 digits, with spaces, hyphens or parentheses | `phone_01` |
-| `user` | `user`, `username`, `login`, `account` | `user_01` |
-| `host` | `host`, `hostname`, `machine`, `device` | `host_01` |
+| `user` | `user`, `user.name`, `username`, `login`, `account`, `actor`, `Пользователь` | `user_01` |
+| `host` | `host`, `host.name`, `hostname`, `machine`, `device`, `Компьютер` | `host_01` |
 | `private` | `password`, `passwd`, `token`, `api_key`, `secret`, `access_token` | `[hidden]` |
 
 Field names are case-insensitive. In text, use `key=value` or `key: value`. Quote values containing spaces. Exact phrases and private fields take priority when matches overlap. Alias numbering depends on file order and the active rules. Addresses become labels, so tools that expect valid IPs may reject the output.
 
-* **JSON:** Only string values are processed. Object keys, numeric values, ordering and whitespace are preserved. Editing an escaped string can change its escape notation.
+* **JSON** processing covers string values. Object keys, numeric values, ordering and whitespace are preserved. Editing an escaped string can change its escape notation. Both nested and dotted forms of `user.name` and `host.name` are recognized.
+* **JSON Lines** files (`.jsonl` and `.ndjson`) must contain one JSON value per nonblank line. Blank lines and line endings are preserved. An invalid line stops the entire batch before export and reports the line number.
 * **CSV:** The first nonempty row must be a header. Data rows must have the same column count. Supported separators are comma, semicolon and tab, with double-quoted fields. Headers stay unchanged. Check the delimiter before use.
 * **Limits:** UTF-8 with or without BOM, 4 MiB per file, up to 50,000 matches per file. The desktop app accepts up to 24 files and 16 MiB in total. Each preview shows up to 96,000 characters and 500 highlighted regions. Copy and export use the entire result.
 

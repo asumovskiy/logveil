@@ -59,6 +59,18 @@ def test_demo_switches_navigation_and_reset(window):
     assert window.files.currentRow() == 0 and window.title.text() == "session.json"
 
 
+def test_file_shortcut_only_removes_from_list(window, tmp_path):
+    source = tmp_path / "original.log"
+    source.write_bytes(b"user=vera")
+    window.add_files([source])
+    settle(window)
+    window.files.setFocus()
+    QTest.keyClick(window.files, Qt.Key.Key_Delete)
+    settle(window)
+    assert window.empty.isVisible()
+    assert source.read_bytes() == b"user=vera"
+
+
 def test_import_utf16_positions_and_clear(window, tmp_path):
     path = tmp_path / "events.log"
     path.write_bytes("💾\r\nпроверка user=дима".encode())
@@ -75,6 +87,18 @@ def test_import_utf16_positions_and_clear(window, tmp_path):
     assert not window.save_button.isEnabled() and window.empty.isVisible()
     assert window.masks == ()
     assert all(not p.toPlainText() for p in window.panes)
+
+
+@pytest.mark.parametrize("suffix", ["jsonl", "ndjson"])
+def test_json_lines_navigation(window, tmp_path, suffix):
+    path = tmp_path / f"events.{suffix}"
+    path.write_bytes('{"id":"📄"}\r\n{"host":{"name":"пк-01"}}'.encode())
+    window.add_files([path])
+    settle(window)
+    assert window.files.count() == 1
+    assert window.title.text() == path.name
+    window.navigate(1)
+    assert [p.textCursor().selectedText() for p in window.panes] == ["пк-01", "host_01"]
 
 
 def test_bad_file_preserves_previous_preview(window, tmp_path: Path, monkeypatch):

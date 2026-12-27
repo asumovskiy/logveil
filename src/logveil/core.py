@@ -6,22 +6,22 @@ from dataclasses import dataclass
 from ipaddress import IPv4Address
 from pathlib import Path
 
-from .formats import InputError, fields
+from .formats import JSON_SUFFIXES, InputError, fields
 
 RULES = frozenset({"email", "ip", "phone", "user", "host", "private"})
 MAX_BYTES = 4 * 1024 * 1024
 MAX_MATCHES = 50_000
 PREVIEW_MATCHES = 500
-SUFFIXES = {".json", ".csv", ".log", ".txt"}
+SUFFIXES = {*JSON_SUFFIXES, ".csv", ".log", ".txt"}
 
 _KEYS = {
-    "user": ("user", "username", "login", "account"),
-    "host": ("host", "hostname", "machine", "device"),
+    "user": ("user", "username", "login", "account", "actor", "user.name", "пользователь"),
+    "host": ("host", "hostname", "machine", "device", "host.name", "компьютер"),
     "private": ("password", "passwd", "token", "api_key", "secret", "access_token"),
 }
 _BY_KEY = {key: rule for rule, keys in _KEYS.items() for key in keys}
 _ASSIGNMENT = re.compile(
-    r"""\b(?P<key>""" + "|".join(_BY_KEY) + r""")\b["']?[ \t]*[=:][ \t]*"""
+    r"""\b(?P<key>""" + "|".join(map(re.escape, _BY_KEY)) + r""")\b["']?[ \t]*[=:][ \t]*"""
     r"""(?:"((?:\\.|[^"\\\r\n])+)"|'((?:\\.|[^'\\\r\n])+)'|([^\s,;\]}'"]+))""",
     re.IGNORECASE,
 )
@@ -38,7 +38,7 @@ class Document:
 
     def __post_init__(self):
         if self.suffix not in SUFFIXES:
-            raise InputError("Expected a .txt, .log, .json or .csv file")
+            raise InputError("Expected a .txt, .log, .json, .jsonl, .ndjson or .csv file")
         if "\x00" in self.text or len(self.text.encode()) > MAX_BYTES:
             raise InputError("Expected UTF-8 text up to 4 MiB")
 
@@ -179,7 +179,7 @@ class Batch:
             # Encoded quote and Unicode escapes change offsets. Re-encode just that field.
             if chunks:
                 new = "".join(chunks) + value[last:]
-                new = json.dumps(new)[1:-1] if suffix == ".json" else new.replace('"', '""')
+                new = json.dumps(new)[1:-1] if suffix in JSON_SUFFIXES else new.replace('"', '""')
                 replace(field.start, field.end, new)
         parts.append(text[cursor:])
         return Result(source, "".join(parts), counts, before, after)

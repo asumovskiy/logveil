@@ -32,6 +32,29 @@ def test_validation_happens_before_writing_anything(tmp_path):
     assert not target.exists()
 
 
+@pytest.mark.parametrize("bad_record", ['{"user":"alice"', "[NaN]", "{} {}"])
+def test_malformed_json_line_rejects_entire_batch(tmp_path, capsys, bad_record):
+    good = tmp_path / "good.log"
+    good.write_text("user=alice")
+    bad = tmp_path / "bad.ndjson"
+    bad.write_bytes(f'{{"user":"alice"}}\r\n\r\n{bad_record}\n{{}}'.encode())
+    target = tmp_path / "output"
+    assert main([str(good), str(bad), "-o", str(target)]) == 1
+    error = capsys.readouterr().err
+    assert "line 3" in error and "alice" not in error
+    assert not target.exists()
+
+
+def test_jsonl_preserves_bom_line_endings_and_repeated_records(tmp_path):
+    source = tmp_path / "logs.JSONL"
+    source.write_bytes(codecs.BOM_UTF8 + b'{"user":{"name":"lea"}}\r\n' * 2)
+    target = tmp_path / "out"
+    assert main([str(source), "-o", str(target), "--report"]) == 0
+    data = (target / "redacted-01.jsonl").read_bytes()
+    assert data == codecs.BOM_UTF8 + b'{"user":{"name":"user_01"}}\r\n' * 2
+    assert json.loads((target / "report.json").read_bytes())["files"][0]["counts"] == {"user": 2}
+
+
 @pytest.mark.parametrize("data", [b"\x81", b"abc\x00xyz"])
 def test_refuse_binary_or_unknown_encoding(tmp_path, data):
     file = tmp_path / "data.txt"

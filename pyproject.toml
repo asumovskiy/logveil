@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "logveil"
 version = "0.1.0"
-description = "Local pseudonymization of log, JSON and CSV files"
+description = "Local pseudonymization of logs, JSON, JSON Lines and CSV files"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []

@@ -110,7 +110,59 @@ def test_structured_values_inside_array():
     text = '{"host":["desk-5","desk-7"],"user":{"name":"kay"},"next":"unrelated"}'
     data = json.loads(process(text, "test.json").text)
     assert data["host"] == ["host_01", "host_02"]
+    assert data["user"] == {"name": "user_01"}
     assert data["next"] == "unrelated"
+
+
+def test_one_alias_for_mail_and_endpoint_events():
+    batch = Batch()
+    mail = Document("mail.csv", "Пользователь;Компьютер\r\nalisa;MX-02\r\n")
+    assert batch.process(mail).text == "Пользователь;Компьютер\r\nuser_01;host_01\r\n"
+    records = (
+        '{"User":{"Name":"alisa"},"host":{"name":"WS-014"},"file":{"name":"invoice"}}\r\n'
+        '  \r\n{"actor":"alisa","host.name":"MX-02","code":1117}'
+    )
+    result = batch.process(Document("events.JSONL", records))
+    assert result.text == (
+        '{"User":{"Name":"user_01"},"host":{"name":"host_02"},"file":{"name":"invoice"}}\r\n'
+        '  \r\n{"actor":"user_01","host.name":"host_01","code":1117}'
+    )
+    assert result.counts == {"user": 2, "host": 2}
+    assert [records[a:b] for a, b in result.before] == ["alisa", "WS-014", "alisa", "MX-02"]
+    assert [result.text[a:b] for a, b in result.after] == [
+        "user_01",
+        "host_02",
+        "user_01",
+        "host_01",
+    ]
+
+
+def test_json_name_is_scoped_to_its_immediate_parent():
+    text = (
+        '{"user":[{"name":"kay","file":{"name":"log"},"id":9}, {"name":"lev"}],'
+        '"host":{"name":["pc1","pc2"]},"name":"keep","user.name":"kay"}'
+    )
+    data = json.loads(process(text, "file.json").text)
+    assert data == {
+        "user": [{"name": "user_01", "file": {"name": "log"}, "id": 9}, {"name": "user_02"}],
+        "host": {"name": ["host_01", "host_02"]},
+        "name": "keep",
+        "user.name": "user_01",
+    }
+    assert process(text, "file.json", enabled=set()).text == text
+    assert process("userXname=keep host.name=pc").text == "userXname=keep host.name=host_01"
+
+
+@pytest.mark.parametrize("ext", [".ndjson", ".jsonl"])
+def test_escaped_values_and_unicode_line_separator(ext):
+    first = '{"name":"A\u2028B","user":"k\\u0061y"}\n'
+    last = r'{"message":"say \"hello\"\nuser=kay","value":1e+19}'
+    result = process(first + last, "events" + ext)
+    before, after = result.text.split("\n")
+    assert json.loads(before) == {"name": "A\u2028B", "user": "user_01"}
+    assert json.loads(after)["message"] == 'say "hello"\nuser=user_01'
+    assert after.endswith('"value":1e+19}')
+    assert process(first + last, "events" + ext, enabled=set()).text == first + last
 
 
 @pytest.mark.parametrize("delimiter", [",", ";", "\t"])

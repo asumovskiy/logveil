@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from .controls import ACCENT, FileRow, RuleSwitch, button, divider, label, row, symbol
+from .controls import ACCENT, FileRow, RuleCheck, button, divider, label, row, symbol
 from .core import RULES, Batch, Document, InputError, Result
 from .dialogs import edit_masks, export_dialog, show_help
 from .files import read_document
@@ -28,8 +28,8 @@ RULE_INFO = {
     "email": ("Электронная почта", "Адреса вида name@example.org"),
     "ip": ("IP-адреса", "Адреса IPv4, без номера порта"),
     "phone": ("Телефоны", "Международные номера с плюсом, от 10 до 15 цифр"),
-    "user": ("Пользователи", "Поля user, username, login и account"),
-    "host": ("Имена хостов", "Поля host, hostname, machine и device"),
+    "user": ("Пользователи", "user, user.name, username, login, account, actor, Пользователь"),
+    "host": ("Имена хостов", "host, host.name, hostname, machine, device, Компьютер"),
     "private": ("Закрытые поля", "Поля password, passwd, token, api_key, secret и access_token"),
 }
 MAX_FILES = 24
@@ -113,39 +113,36 @@ class Window(QMainWindow):
     def _toolbar(self):
         bar = QFrame()
         bar.setObjectName("toolbar")
-        bar.setFixedHeight(78)
-        layout = row(10)
-        layout.setContentsMargins(25, 0, 25, 0)
-        layout.addWidget(symbol("logo", size=33))
+        bar.setFixedHeight(46)
+        layout = row(4)
+        layout.setContentsMargins(14, 0, 12, 0)
+        layout.addWidget(symbol("logo", size=23))
         layout.addWidget(label("LogVeil", "brand"))
-        layout.addSpacing(6)
+        layout.addSpacing(12)
         line = divider(True)
-        line.setFixedHeight(22)
+        line.setFixedHeight(20)
         layout.addWidget(line)
-        layout.addSpacing(6)
-        layout.addWidget(symbol("shield", ACCENT, 17))
-        layout.addWidget(label("Локальная обработка", "muted"))
-        layout.addStretch()
-        layout.addWidget(button("clipboard", "Вставить", self.paste, "ghost", "Из буфера (Ctrl+V)"))
-        layout.addWidget(button("folder", "Открыть файлы", self.open_files, tip="Ctrl+O"))
-        self.save_button = button("export", "Экспорт", self.save, "primary", "Ctrl+Shift+S")
+        layout.addSpacing(4)
+        layout.addWidget(button("folder", "Открыть файлы", self.open_files, "ghost", "Ctrl+O"))
+        layout.addWidget(button("clipboard", "Вставить", self.paste, "ghost", "Ctrl+V"))
+        self.save_button = button("export", "Экспорт…", self.save, "ghost", "Ctrl+Shift+S")
         layout.addWidget(self.save_button)
-        layout.addSpacing(6)
-        layout.addWidget(button("help", "", lambda: show_help(self), tip="Справка (F1)"))
+        layout.addStretch()
+        layout.addWidget(button("help", "Справка", lambda: show_help(self), "ghost", "F1"))
         bar.setLayout(layout)
         return bar
 
     def _sidebar(self):
         panel = QFrame()
         panel.setObjectName("sidebar")
-        panel.setFixedWidth(282)
+        panel.setFixedWidth(265)
         layout = QVBoxLayout(panel)
-        layout.setContentsMargins(16, 19, 16, 22)
+        layout.setContentsMargins(0, 0, 0, 12)
         layout.setSpacing(0)
         head = row()
-        head.setContentsMargins(7, 0, 0, 0)
+        head.setContentsMargins(15, 7, 9, 7)
         head.addWidget(label("Файлы", "section"))
-        self.file_count = label("", "badge")
+        self.file_count = label("", "count")
         head.addWidget(self.file_count)
         head.addStretch()
         head.addWidget(button("plus", "", self.open_files, tip="Добавить файлы"))
@@ -156,54 +153,53 @@ class Window(QMainWindow):
         options.setMenu(menu)
         head.addWidget(options)
         layout.addLayout(head)
-        layout.addSpacing(13)
+        layout.addWidget(divider())
         self.files = QListWidget()
         self.files.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.files.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self.files.setMinimumHeight(70)
         self.files.setAcceptDrops(False)
-        self.files.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.files.setAccessibleName("Открытые файлы")
+        remove = QShortcut("Delete", self.files)
+        remove.setContext(Qt.ShortcutContext.WidgetShortcut)
+        remove.activated.connect(self.remove_selected)
         self.files.currentRowChanged.connect(self.display)
-        layout.addWidget(self.files, 2)
+        layout.addWidget(self.files, 1)
         layout.addSpacing(14)
         layout.addWidget(divider())
-        layout.addSpacing(18)
         head = row()
-        head.setContentsMargins(7, 0, 0, 0)
+        head.setContentsMargins(15, 7, 9, 7)
         head.addWidget(label("Правила замены", "section"))
         head.addStretch()
         head.addWidget(button("reset", "", self.reset_rules, tip="Вернуть исходные правила"))
         layout.addLayout(head)
-        layout.addSpacing(11)
         switches = QVBoxLayout()
-        switches.setContentsMargins(4, 0, 5, 0)
+        switches.setContentsMargins(15, 0, 12, 0)
         switches.setSpacing(2)
         for name, (title, hint) in RULE_INFO.items():
-            switch = RuleSwitch(name, title, hint)
+            switch = RuleCheck(title, hint)
             switch.clicked.connect(self.apply_rules)
             self.rules[name] = switch
-            switches.addWidget(switch, 1)
-        layout.addLayout(switches, 2)
+            switches.addWidget(switch)
+        layout.addLayout(switches)
         layout.addSpacing(14)
         self.mask_button = button("plus", "Свои фразы", self.change_masks, "masks")
-        layout.addWidget(self.mask_button)
+        actions = row()
+        actions.setContentsMargins(15, 0, 15, 0)
+        actions.addWidget(self.mask_button)
+        layout.addLayout(actions)
         return panel
 
     def _pane(self, original: bool):
         panel = QFrame()
         panel.setObjectName("pane")
         layout = QVBoxLayout(panel)
-        layout.setContentsMargins(1, 1, 1, 1)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         head = row(10)
-        head.setContentsMargins(19, 0, 12, 0)
-        dot = label()
-        dot.setFixedSize(8, 8)
-        tone = "#ffad85" if original else ACCENT
-        dot.setStyleSheet(f"border-radius: 4px; background-color: {tone}")
-        head.addWidget(dot)
-        title = "Исходный текст" if original else "Результат"
-        head.addWidget(label(title, "paneTitle"))
+        head.setContentsMargins(14, 0, 8, 0)
+        title = "Исходный текст" if original else "После замены"
+        head.addWidget(label(title, "original" if original else "result"))
         head.addStretch()
         if original:
             self.lines = label("", "muted")
@@ -213,15 +209,16 @@ class Window(QMainWindow):
             self.copy_button = button("copy", "Копировать", self.copy, "copy")
             head.addWidget(self.copy_button)
         header = QWidget()
-        header.setFixedHeight(53)
+        header.setFixedHeight(36)
         header.setLayout(head)
         layout.addWidget(header)
         layout.addWidget(divider())
-        view = Preview(tone, "#442d28" if original else "#2c4028")
+        colors = ("#ffcebc", "#583c38") if original else ("#c0ecd0", "#284939")
+        view = Preview(*colors)
         view.setAccessibleName(title)
         self.panes.append(view)
         area = row(0)
-        area.setContentsMargins(6, 16, 6, 8)
+        area.setContentsMargins(0, 9, 0, 0)
         area.addWidget(view)
         layout.addLayout(area, 1)
         return panel
@@ -229,12 +226,13 @@ class Window(QMainWindow):
     def _workspace(self):
         panel = QFrame()
         base = QVBoxLayout(panel)
-        base.setContentsMargins(27, 24, 27, 18)
+        base.setContentsMargins(0, 0, 0, 0)
         base.setSpacing(0)
-        header = row(13)
+        header = row(10)
+        header.setContentsMargins(14, 7, 8, 7)
         self.title = label("", "title")
         header.addWidget(self.title)
-        self.sample = label("Пример", "sample")
+        self.sample = label("Учебный файл", "sample")
         header.addWidget(self.sample)
         header.addStretch()
         self.stats = label("", "stats")
@@ -244,27 +242,29 @@ class Window(QMainWindow):
         header.addWidget(self.previous)
         header.addWidget(self.next)
         base.addLayout(header)
-        base.addSpacing(21)
+        base.addWidget(divider())
         self.empty = QWidget()
         layout = QVBoxLayout(self.empty)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(label("Перетащите файлы в окно", "title"))
-        layout.addWidget(label("LOG, TXT, JSON или CSV в UTF-8 до 4 МБ", "muted"))
+        layout.addWidget(label("LOG, TXT, JSON, JSONL, NDJSON и CSV в UTF-8 до 4 МиБ", "muted"))
         layout.addSpacing(16)
         layout.addWidget(button("folder", "Открыть файлы", self.open_files))
         layout.addWidget(button("", "Загрузить пример", self.load_demo, "ghost"))
         base.addWidget(self.empty, 1)
         self.compare = QWidget()
-        columns = row(16)
+        columns = row(0)
         columns.addWidget(self._pane(True), 1)
+        columns.addWidget(divider(True))
         columns.addWidget(self._pane(False), 1)
         self.compare.setLayout(columns)
         for pane, other in (self.panes, self.panes[::-1]):
             pane.verticalScrollBar().valueChanged.connect(other.verticalScrollBar().setValue)
         base.addWidget(self.compare, 1)
-        base.addSpacing(15)
+        base.addWidget(divider())
         footer = row(8)
-        footer.addWidget(symbol("info", size=16))
+        footer.setContentsMargins(14, 5, 14, 5)
+        footer.addWidget(symbol("info", size=15))
         self.notice = label("", "muted")
         footer.addWidget(self.notice)
         footer.addStretch()
@@ -274,7 +274,7 @@ class Window(QMainWindow):
         return panel
 
     def _short_notice(self):
-        self.notice.setText("Проверьте результат перед отправкой. Правила могут пропустить данные.")
+        self.notice.setText("Перед отправкой проверьте, не осталось ли личных данных.")
 
     def load_demo(self):
         docs = [
@@ -288,7 +288,7 @@ class Window(QMainWindow):
 
     def open_files(self):
         paths, _ = QFileDialog.getOpenFileNames(
-            self, "Открыть файлы", "", "Данные (*.log *.txt *.json *.csv)"
+            self, "Открыть файлы", "", "Данные (*.log *.txt *.json *.jsonl *.ndjson *.csv)"
         )
         if paths:
             self.add_files([Path(path) for path in paths])
@@ -320,6 +320,11 @@ class Window(QMainWindow):
     def _append(self, docs: list[Document]):
         previous = [] if self.demo else [result.source for result in self.results]
         self._process(previous + docs, len(previous))
+
+    def remove_selected(self):
+        index = self.files.currentRow()
+        if index >= 0 and not self.worker:
+            self.remove(index)
 
     def remove(self, index: int):
         docs = [result.source for result in self.results]
@@ -378,7 +383,7 @@ class Window(QMainWindow):
             self.files.clear()
             for n, result in enumerate(self.results):
                 item = QListWidgetItem(self.files)
-                item.setSizeHint(QSize(0, 62))
+                item.setSizeHint(QSize(0, 36))
                 item.setData(Qt.ItemDataRole.AccessibleTextRole, result.source.name)
                 self.files.setItemWidget(item, FileRow(result.source, partial(self.remove, n)))
             self.files.setCurrentRow(index)
@@ -481,13 +486,13 @@ def configure(app: QApplication):
     app.setStyle("Fusion")
     palette = app.palette()
     for role, value in {
-        "Window": "#121417",
+        "Window": "#202328",
         "WindowText": "#ecedf1",
         "Text": "#ecedf1",
         "Base": "#16191d",
         "Button": "#22262b",
         "ButtonText": "#eeeeee",
-        "Highlight": "#446047",
+        "Highlight": "#436787",
         "HighlightedText": "#ffffff",
         "PlaceholderText": "#919aa6",
     }.items():
